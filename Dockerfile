@@ -8,6 +8,8 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
+ARG VITE_VAPI_PUBLIC_KEY
+ARG VITE_VAPI_ASSISTANT_ID
 RUN npm run build
 
 
