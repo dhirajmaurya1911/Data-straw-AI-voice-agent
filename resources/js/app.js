@@ -398,3 +398,9 @@ if (endButton) {
 }
 
 console.log('ARIA VAPI INITIALIZED SUCCESSFULLY');
+console.log({
+    publicKeyExists: !!publicKey,
+    publicKeyLength: publicKey?.length,
+    assistantId: assistantId,
+    assistantIdStartsWithEquals: assistantId?.startsWith('=')
+});
