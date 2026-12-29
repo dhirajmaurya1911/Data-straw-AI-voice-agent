@@ -5,8 +5,8 @@ import Vapi from '@vapi-ai/web';
 // 1. VAPI CONFIGURATION
 // ======================================
 
-const publicKey = import.meta.env.VITE_VAPI_PUBLIC_KEY?.trim();
-const assistantId = import.meta.env.VITE_VAPI_ASSISTANT_ID?.trim().replace(/^=/, '');
+const publicKey = import.meta.env.VITE_VAPI_PUBLIC_KEY;
+const assistantId = import.meta.env.VITE_VAPI_ASSISTANT_ID;
 
 const vapi = new Vapi(publicKey);
 
