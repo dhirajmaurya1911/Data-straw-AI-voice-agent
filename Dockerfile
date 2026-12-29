@@ -5,18 +5,16 @@ FROM node:20-alpine AS frontend
 WORKDIR /app
 
 COPY package*.json ./
-
-RUN npm install
+RUN npm ci
 
 COPY . .
-
 RUN npm run build
 
 
-# Stage 2: Laravel PHP application
+# Stage 2: Laravel application
 FROM php:8.2-apache
 
-# Install PHP extensions
+# Install system dependencies
 RUN apt-get update && apt-get install -y \
     git \
     unzip \
@@ -24,10 +22,18 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libjpeg-dev \
     libfreetype6-dev \
+    libonig-dev \
     && docker-php-ext-configure gd \
-    --with-freetype --with-jpeg \
+    --with-freetype \
+    --with-jpeg \
     && docker-php-ext-install \
-    pdo_mysql mbstring bcmath exif pcntl gd zip \
+    pdo_mysql \
+    mbstring \
+    bcmath \
+    exif \
+    pcntl \
+    gd \
+    zip \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Composer
@@ -35,19 +41,20 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
-# Copy Laravel project
+# Copy Laravel application
 COPY . .
 
-# Install production dependencies
+# Install Laravel dependencies
 RUN composer install \
     --no-dev \
     --optimize-autoloader \
-    --no-interaction
+    --no-interaction \
+    --prefer-dist
 
-# Copy compiled Vite assets
+# Copy frontend build files
 COPY --from=frontend /app/public/build ./public/build
 
-# Configure Apache for Laravel
+# Configure Apache
 RUN a2enmod rewrite headers \
     && sed -ri \
     's!/var/www/html!/var/www/html/public!g' \
@@ -56,12 +63,13 @@ RUN a2enmod rewrite headers \
     's/AllowOverride None/AllowOverride All/g' \
     /etc/apache2/apache2.conf
 
-# Set Laravel permissions
+# Configure permissions
 RUN chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 
 # Configure Render port
-RUN sed -ri 's/Listen 80/Listen 10000/' /etc/apache2/ports.conf \
+RUN sed -ri 's/Listen 80/Listen 10000/' \
+    /etc/apache2/ports.conf \
     && sed -ri 's/:80>/:10000>/' \
     /etc/apache2/sites-available/000-default.conf
 
