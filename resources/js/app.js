@@ -1,14 +1,12 @@
 import './bootstrap';
 import Vapi from '@vapi-ai/web';
 
-// ======================================a
+// ======================================
 // 1. VAPI CONFIGURATION
 // ======================================
 
 const publicKey = import.meta.env.VITE_VAPI_PUBLIC_KEY;
 const assistantId = import.meta.env.VITE_VAPI_ASSISTANT_ID;
-
-const vapi = new Vapi(publicKey);
 
 if (!publicKey || !assistantId) {
     throw new Error('Vapi Public Key or Assistant ID is missing.');
@@ -400,9 +398,3 @@ if (endButton) {
 }
 
 console.log('ARIA VAPI INITIALIZED SUCCESSFULLY');
-console.log({
-    publicKeyExists: !!publicKey,
-    publicKeyLength: publicKey?.length,
-    assistantId: assistantId,
-    assistantIdStartsWithEquals: assistantId?.startsWith('=')
-});
