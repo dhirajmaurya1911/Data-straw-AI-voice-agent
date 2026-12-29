@@ -6,9 +6,7 @@ import Vapi from '@vapi-ai/web';
 // ======================================
 
 const publicKey = import.meta.env.VITE_VAPI_PUBLIC_KEY?.trim();
-const assistantId = import.meta.env.VITE_VAPI_ASSISTANT_ID
-    ?.trim()
-    .replace(/^=/, '');
+const assistantId = import.meta.env.VITE_VAPI_ASSISTANT_ID?.trim().replace(/^=/, '');
 
 const vapi = new Vapi(publicKey);
 
