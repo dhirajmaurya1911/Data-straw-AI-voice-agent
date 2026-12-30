@@ -503,4 +503,37 @@ if (verifyButton) {
 
 }
 
+async function loadHandoffHistory() {
+    const container = document.getElementById('handoffHistory');
+
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/handoffs');
+        const handoffs = await response.json();
+
+        if (!handoffs.length) {
+            container.innerHTML =
+                '<p>No human handoff requested during this call.</p>';
+            return;
+        }
+
+        container.innerHTML = handoffs.map(item => `
+            <div class="card p-3 mb-3">
+                <strong>${item.customer_name || 'Unknown Customer'}</strong>
+                <p>Order ID: ${item.order_id || 'N/A'}</p>
+                <p>Reason: ${item.reason}</p>
+                <p>Summary: ${item.summary}</p>
+                <p>Status: ${item.status}</p>
+                <small>${item.created_at}</small>
+            </div>
+        `).join('');
+
+    } catch (error) {
+        console.error('Handoff history error:', error);
+    }
+}
+
+loadHandoffHistory();
+
 console.log('JSON ORDER VERIFICATION READY');
