@@ -11,27 +11,35 @@ class OrderController extends Controller
     // Read orders from JSON file
     private function getOrders()
     {
-        $file = 'order.json';
+        $file = storage_path('app/orders.json');
 
-        if (!Storage::disk('local')->exists($file)) {
-            Log::error('Order JSON file not found.');
+        if (!file_exists($file)) {
+            Log::error('Orders JSON file not found: ' . $file);
             return [];
         }
 
         $orders = json_decode(
-            Storage::disk('local')->get($file),
+            file_get_contents($file),
             true
         );
 
-        return is_array($orders) ? $orders : [];
+        if (!is_array($orders)) {
+            Log::error('Invalid orders.json', [
+                'error' => json_last_error_msg()
+            ]);
+
+            return [];
+        }
+
+        return $orders;
     }
 
     // Save orders to JSON file
     private function saveOrders($orders)
     {
-        Storage::put(
-            'orders.json',
-            json_encode($orders, JSON_PRETTY_PRINT)
+        file_put_contents(
+            storage_path('app/orders.json'),
+            json_encode($orders, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
         );
     }
 
