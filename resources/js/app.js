@@ -714,10 +714,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
     loadCallHistory();
     loadHandoffHistory();
+    loadDashboardStats();
 
-    // Refresh call history periodically.
-    setInterval(loadCallHistory, 30000);
+    setInterval(() => {
+        loadCallHistory();
+        loadDashboardStats();
+        loadHandoffHistory();
+    }, 30000);
 });
+async function loadDashboardStats() {
+    try {
+        const [callsResponse, handoffsResponse] = await Promise.all([
+            fetch('/api/calls'),
+            fetch('/api/handoffs')
+        ]);
 
+        const callsResult = await callsResponse.json();
+        const handoffs = await handoffsResponse.json();
+
+        if (!callsResponse.ok || !callsResult.success) {
+            throw new Error('Unable to load call statistics.');
+        }
+
+        const calls = Array.isArray(callsResult.calls)
+            ? callsResult.calls
+            : [];
+
+        const totalCalls = calls.length;
+
+        // Count calls with an explicit resolution classification.
+        const resolvedCalls = calls.filter(call =>
+            String(
+                call.metadata?.resolution_status ||
+                call.analysis?.structuredData?.resolution_status ||
+                ''
+            ).toUpperCase() === 'RESOLVED'
+        ).length;
+
+        const pendingCalls = totalCalls - resolvedCalls;
+
+        const humanCalls = Array.isArray(handoffs)
+            ? handoffs.length
+            : 0;
+
+        document.getElementById('totalCalls').textContent = totalCalls;
+        document.getElementById('resolvedCalls').textContent = resolvedCalls;
+        document.getElementById('pendingCalls').textContent = pendingCalls;
+        document.getElementById('humanCalls').textContent = humanCalls;
+
+    } catch (error) {
+        console.error('Dashboard statistics error:', error);
+    }
+}
 console.log('ARIA VAPI INITIALIZED SUCCESSFULLY');
 console.log('JSON ORDER VERIFICATION READY');
