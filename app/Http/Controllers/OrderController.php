@@ -2,21 +2,47 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
-use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class OrderController extends Controller
 {
-    public function index()
+    // Read orders from JSON file
+    private function getOrders()
     {
-        Log::info('ORDER index function');
-        return response()->json(
-            Order::orderBy('order_id')->get()
+        if (!Storage::exists('orders.json')) {
+            return [];
+        }
+
+        $orders = json_decode(
+            Storage::get('orders.json'),
+            true
+        );
+
+        return is_array($orders) ? $orders : [];
+    }
+
+    // Save orders to JSON file
+    private function saveOrders($orders)
+    {
+        Storage::put(
+            'orders.json',
+            json_encode($orders, JSON_PRETTY_PRINT)
         );
     }
 
+    // Get all orders
+    public function index()
+    {
+        Log::info('JSON ORDER index function');
+
+        return response()->json(
+            collect($this->getOrders())->sortBy('order_id')->values()
+        );
+    }
+
+    // Get order details
     public function getOrderDetails(Request $request)
     {
         $request->validate([
@@ -24,26 +50,25 @@ class OrderController extends Controller
             'phone_last4' => 'required|digits:4'
         ]);
 
-        $order = Order::where('order_id', $request->order_id)
-            ->where('phone_last4', $request->phone_last4)
-            ->first();
-
-        Log::info('DATABASE ORDER getOrderDetails', [
-            'request' => $request,
-        ]);
         $startTime = microtime(true);
 
-        Log::info('ORDER API STARTED', [
-            'order_id' => $request->input('order_id'),
-            'time' => now()->toDateTimeString()
-        ]);
-        Log::info('ORDER DATABASE QUERY COMPLETED', [
+        $orders = $this->getOrders();
+
+        $order = collect($orders)->first(function ($item) use ($request) {
+            return strtoupper($item['order_id']) ===
+                strtoupper($request->order_id)
+                && $item['phone_last4'] === $request->phone_last4;
+        });
+
+        Log::info('JSON ORDER SEARCH COMPLETED', [
+            'order_id' => $request->order_id,
             'found' => (bool) $order,
             'duration_ms' => round(
                 (microtime(true) - $startTime) * 1000,
                 2
             )
         ]);
+
         if (!$order) {
             return response()->json([
                 'success' => false,
@@ -53,13 +78,12 @@ class OrderController extends Controller
 
         return response()->json([
             'success' => true,
-            'order' => $order,
-            Log::info('DATABASE ORDER getOrderDetails', [
-                'order' => $order
-            ]),
+            'message' => 'Order found successfully.',
+            'order' => $order
         ]);
     }
 
+    // Cancel order
     public function cancelOrder(Request $request)
     {
         $request->validate([
@@ -68,11 +92,22 @@ class OrderController extends Controller
             'confirmed' => 'required|boolean'
         ]);
 
-        $order = Order::where('order_id', $request->order_id)
-            ->where('phone_last4', $request->phone_last4)
-            ->first();
+        $orders = $this->getOrders();
 
-        if (!$order) {
+        $orderIndex = null;
+
+        foreach ($orders as $index => $order) {
+            if (
+                strtoupper($order['order_id']) ===
+                strtoupper($request->order_id)
+                && $order['phone_last4'] === $request->phone_last4
+            ) {
+                $orderIndex = $index;
+                break;
+            }
+        }
+
+        if ($orderIndex === null) {
             return response()->json([
                 'success' => false,
                 'message' => 'Order verification failed.'
@@ -86,35 +121,31 @@ class OrderController extends Controller
             ], 422);
         }
 
-        if ($order->status !== 'Processing') {
+        if ($orders[$orderIndex]['status'] !== 'Processing') {
             return response()->json([
                 'success' => false,
                 'message' => 'Only Processing orders can be cancelled.',
-                'current_status' => $order->status
+                'current_status' => $orders[$orderIndex]['status']
             ], 422);
         }
 
-        $order->update([
-            'status' => 'Cancelled'
-        ]);
+        $orders[$orderIndex]['status'] = 'Cancelled';
+
+        $this->saveOrders($orders);
 
         return response()->json([
             'success' => true,
             'message' => 'Order cancelled successfully.',
-            'order' => $order
+            'order' => $orders[$orderIndex]
         ]);
     }
 
+    // Reset demo data
     public function resetDemoData()
     {
-        \Illuminate\Support\Facades\Artisan::call(
-            'db:seed',
-            ['--class' => 'OrderSeeder']
-        );
-
         return response()->json([
-            'success' => true,
-            'message' => 'Demo orders restored.'
-        ]);
+            'success' => false,
+            'message' => 'Database seeder reset is disabled in JSON mode.'
+        ], 422);
     }
 }
