@@ -50,10 +50,9 @@ Route::get('/handoffs', [
     'handoffHistory'
 ]);
 
-Route::post('/calls', [CallController::class, 'store']);
+// Route::post('/calls', [CallController::class, 'store']);
 
 Route::get('/calls', [CallController::class, 'history']);
-
 Route::get('/calls/{id}', [CallController::class, 'show']);
 
 Route::get('/dashboard', [

@@ -13,7 +13,10 @@ return [
     | a conventional file to locate the various service credentials.
     |
     */
-
+    'vapi' => [
+        'secret' => '474384f3-7a69-43c2-9de2-4ec2ade7b037'
+        //'assistant_id' => '474384f3-7a69-43c2-9de2-4ec2ade7b037',
+    ],
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
         'secret' => env('MAILGUN_SECRET'),
