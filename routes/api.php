@@ -45,6 +45,11 @@ Route::post('/vapi/webhook', [
     'handle'
 ]);
 
+Route::get('/handoffs', [
+    VapiWebhookController::class,
+    'handoffHistory'
+]);
+
 Route::post('/calls', [CallController::class, 'store']);
 
 Route::get('/calls', [CallController::class, 'history']);
