@@ -168,19 +168,50 @@ class VapiWebhookController extends Controller
 
     private function transferToHuman($args, $message)
     {
-        $callId = $message['call']['id'] ?? 'UNKNOWN';
+        $path = 'handoffs.json';
 
-        Handoff::create([
-            'call_id' => $callId,
-            'customer_name' => $args['customer_name'] ?? null,
+        $handoffs = \Storage::exists($path)
+            ? json_decode(\Storage::get($path), true)
+            : [];
+
+        $handoffs = is_array($handoffs) ? $handoffs : [];
+
+        $handoff = [
+            'id' => count($handoffs) + 1,
+            'call_id' => $message['call']['id'] ?? 'UNKNOWN',
+            'customer' => $args['customer_name'] ?? 'Unknown',
             'order_id' => $args['order_id'] ?? null,
             'reason' => $args['reason'] ?? 'Customer requested assistance',
-            'summary' => $args['summary'] ?? null,
-        ]);
+            'summary' => $args['summary'] ?? '',
+            'status' => 'pending',
+            'created_at' => now()->toDateTimeString()
+        ];
+
+        $handoffs[] = $handoff;
+
+        \Storage::put(
+            $path,
+            json_encode($handoffs, JSON_PRETTY_PRINT)
+        );
 
         return [
             'success' => true,
-            'message' => 'Human support handoff recorded.'
+            'message' => 'Human handoff request saved successfully.',
+            'handoff' => $handoff
         ];
+    }
+
+    public function handoffHistory()
+    {
+        $path = 'handoffs.json';
+
+        $handoffs = \Storage::exists($path)
+            ? json_decode(\Storage::get($path), true)
+            : [];
+
+        return response()->json([
+            'success' => true,
+            'handoffs' => array_reverse($handoffs ?? [])
+        ]);
     }
 }
