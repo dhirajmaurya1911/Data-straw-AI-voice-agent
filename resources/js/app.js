@@ -514,7 +514,7 @@ async function loadHandoffHistory() {
 
         if (!handoffs.length) {
             container.innerHTML =
-                '<p>No human handoff requested during this call.</p>';
+                '';
             return;
         }
 
