@@ -11,12 +11,15 @@ class OrderController extends Controller
     // Read orders from JSON file
     private function getOrders()
     {
-        if (!Storage::exists('orders.json')) {
+        $file = 'order.json';
+
+        if (!Storage::disk('local')->exists($file)) {
+            Log::error('Order JSON file not found.');
             return [];
         }
 
         $orders = json_decode(
-            Storage::get('orders.json'),
+            Storage::disk('local')->get($file),
             true
         );
 
@@ -45,29 +48,21 @@ class OrderController extends Controller
     // Get order details
     public function getOrderDetails(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'order_id' => 'required|string',
             'phone_last4' => 'required|digits:4'
         ]);
 
-        $startTime = microtime(true);
-
         $orders = $this->getOrders();
 
-        $order = collect($orders)->first(function ($item) use ($request) {
-            return strtoupper($item['order_id']) ===
-                strtoupper($request->order_id)
-                && $item['phone_last4'] === $request->phone_last4;
-        });
+        $orderId = strtoupper(trim($validated['order_id']));
+        $phone = $validated['phone_last4'];
 
-        Log::info('JSON ORDER SEARCH COMPLETED', [
-            'order_id' => $request->order_id,
-            'found' => (bool) $order,
-            'duration_ms' => round(
-                (microtime(true) - $startTime) * 1000,
-                2
-            )
-        ]);
+        $order = collect($orders)->first(function ($item) use ($orderId, $phone) {
+
+            return strtoupper(trim($item['order_id'])) === $orderId
+                && (string) $item['phone_last4'] === $phone;
+        });
 
         if (!$order) {
             return response()->json([
@@ -78,7 +73,7 @@ class OrderController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Order found successfully.',
+            'message' => 'Order verified successfully.',
             'order' => $order
         ]);
     }
