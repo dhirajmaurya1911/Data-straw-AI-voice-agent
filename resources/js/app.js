@@ -398,3 +398,109 @@ if (endButton) {
 }
 
 console.log('ARIA VAPI INITIALIZED SUCCESSFULLY');
+const verifyButton = document.getElementById('verifyOrder');
+const orderIdField = document.getElementById('order_id');
+const phoneField = document.getElementById('phone_last4');
+const resultBox = document.getElementById('orderResult');
+
+if (verifyButton) {
+
+    verifyButton.addEventListener('click', async function () {
+
+        const orderId = orderIdField.value.trim().toUpperCase();
+        const phone = phoneField.value.trim();
+
+        resultBox.innerHTML = '';
+
+        if (!orderId || !phone) {
+            resultBox.className = 'alert alert-warning mt-3';
+            resultBox.textContent = 'Please enter both Order ID and Phone Last 4 Digits.';
+            return;
+        }
+
+        if (!/^\d{4}$/.test(phone)) {
+            resultBox.className = 'alert alert-warning mt-3';
+            resultBox.textContent = 'Phone number must contain exactly 4 digits.';
+            return;
+        }
+
+        try {
+
+            verifyButton.disabled = true;
+            verifyButton.textContent = 'Verifying...';
+
+            const response = await fetch('/api/orders/details', {
+
+                method: 'POST',
+
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+
+                body: JSON.stringify({
+                    order_id: orderId,
+                    phone_last4: phone
+                })
+
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Order verification failed.');
+            }
+
+            const order = data.order;
+
+            resultBox.className = 'alert alert-success mt-3';
+
+            const heading = document.createElement('h5');
+            heading.textContent = 'Order Verified Successfully!';
+
+            resultBox.appendChild(heading);
+
+            const fields = [
+                ['Order ID', order.order_id],
+                ['Customer Name', order.customer_name],
+                ['Product', order.item],
+                ['Amount', '₹' + order.amount],
+                ['Payment Type', order.payment_type],
+                ['Status', order.status],
+                ['Tracking Number', order.tracking_number || 'Not available'],
+                ['Notes', order.notes || 'No additional information']
+            ];
+
+            fields.forEach(([label, value]) => {
+
+                const p = document.createElement('p');
+
+                const strong = document.createElement('strong');
+                strong.textContent = label + ': ';
+
+                p.appendChild(strong);
+                p.appendChild(document.createTextNode(String(value)));
+
+                resultBox.appendChild(p);
+
+            });
+
+        } catch (error) {
+
+            console.error('Order verification error:', error);
+
+            resultBox.className = 'alert alert-danger mt-3';
+            resultBox.textContent = error.message;
+
+        } finally {
+
+            verifyButton.disabled = false;
+            verifyButton.textContent = 'Verify Order';
+
+        }
+
+    });
+
+}
+
+console.log('JSON ORDER VERIFICATION READY');
