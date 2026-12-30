@@ -357,7 +357,11 @@
 
                 <div class="main-card">
 
-                    <h5 class="section-title">Human Handoff</h5>
+                    <h4>Human Handoff</h4>
+
+                    <div id="handoffHistory">
+                        <p>Loading handoff requests...</p>
+                    </div>
 
                     <div id="handoffPanel" class="handoff-card hidden-section">
 
