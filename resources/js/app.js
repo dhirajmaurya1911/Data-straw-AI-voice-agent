@@ -1,3 +1,4 @@
+
 import './bootstrap';
 import Vapi from '@vapi-ai/web';
 
@@ -143,6 +144,9 @@ vapi.on('call-end', () => {
     console.log('VAPI CALL ENDED');
 
     resetCallUI('Call ended');
+
+    // Refresh call history after a call ends.
+    loadCallHistory();
 });
 
 // ======================================
@@ -179,12 +183,6 @@ vapi.on('message', (message) => {
     // Transcript
     if (message.type === 'transcript') {
 
-        console.log('TRANSCRIPT EVENT:', {
-            role: message.role,
-            transcriptType: message.transcriptType,
-            transcript: message.transcript
-        });
-
         if (
             message.transcriptType &&
             message.transcriptType !== 'final'
@@ -198,32 +196,26 @@ vapi.on('message', (message) => {
         if (!text) return;
 
         if (role === 'user') {
-
             updateStatus('Thinking');
-
             addTranscript('user', text);
 
         } else if (role === 'assistant') {
-
             addTranscript('assistant', text);
         }
     }
 
     // Speech activity
     if (message.type === 'speech-update') {
-        console.log(
-            'SPEECH ACTIVITY:',
-            message.role,
-            message.status
-        );
 
-        // Response time: customer stops speaking -> Aria starts speaking
         if (message.role === 'user') {
 
             userStoppedAt =
                 message.status === 'stopped' ? Date.now() : null;
 
-        } else if (message.status === 'started' && userStoppedAt !== null) {
+        } else if (
+            message.status === 'started' &&
+            userStoppedAt !== null
+        ) {
 
             const duration = Date.now() - userStoppedAt;
 
@@ -251,10 +243,7 @@ vapi.on('message', (message) => {
         );
 
         if (message.status === 'ended') {
-            console.error(
-                'CALL END REASON:',
-                message.endedReason
-            );
+            console.error('CALL END REASON:', message.endedReason);
         }
     }
 
@@ -263,7 +252,6 @@ vapi.on('message', (message) => {
         console.log('TOOL CALL DETECTED:', message);
     }
 
-    // Tool call result (if emitted by the SDK)
     if (message.type === 'tool.completed') {
         console.log('TOOL COMPLETED:', message);
     }
@@ -285,22 +273,18 @@ vapi.on('error', (error) => {
         JSON.stringify(error, null, 2)
     );
 
-    // Vapi errors can be nested objects, so pick the first text value
-    const actualError =
-        [
-            error?.error?.message?.msg,
-            error?.error?.message,
-            error?.error?.msg,
-            error?.error?.errorMsg,
-            error?.errorMsg,
-            error?.message
-        ].find((value) => typeof value === 'string' && value) ||
+    const actualError = [
+        error?.error?.message?.msg,
+        error?.error?.message,
+        error?.error?.msg,
+        error?.error?.errorMsg,
+        error?.errorMsg,
+        error?.message
+    ].find((value) => typeof value === 'string' && value) ||
         'Unknown Vapi error';
 
     console.error('ERROR MESSAGE:', actualError);
 
-    // Meeting ejected after call ended is not necessarily
-    // the original cause of the disconnection.
     const isMeetingEnded =
         actualError.toLowerCase().includes('meeting has ended');
 
@@ -357,9 +341,7 @@ if (startButton) {
 
             console.error('START CALL FAILED:', error);
 
-            showError(
-                error?.message || 'Unable to start call.'
-            );
+            showError(error?.message || 'Unable to start call.');
 
             resetCallUI('Call failed');
         }
@@ -388,16 +370,17 @@ if (endButton) {
 
             console.error('END CALL FAILED:', error);
 
-            showError(
-                error?.message || 'Unable to end call.'
-            );
+            showError(error?.message || 'Unable to end call.');
 
             endButton.disabled = false;
         }
     });
 }
 
-console.log('ARIA VAPI INITIALIZED SUCCESSFULLY');
+// ======================================
+// 13. ORDER VERIFICATION
+// ======================================
+
 const verifyButton = document.getElementById('verifyOrder');
 const orderIdField = document.getElementById('order_id');
 const phoneField = document.getElementById('phone_last4');
@@ -407,20 +390,24 @@ if (verifyButton) {
 
     verifyButton.addEventListener('click', async function () {
 
-        const orderId = orderIdField.value.trim().toUpperCase();
-        const phone = phoneField.value.trim();
+        const orderId = orderIdField?.value.trim().toUpperCase();
+        const phone = phoneField?.value.trim();
+
+        if (!resultBox) return;
 
         resultBox.innerHTML = '';
 
         if (!orderId || !phone) {
             resultBox.className = 'alert alert-warning mt-3';
-            resultBox.textContent = 'Please enter both Order ID and Phone Last 4 Digits.';
+            resultBox.textContent =
+                'Please enter both Order ID and Phone Last 4 Digits.';
             return;
         }
 
         if (!/^\d{4}$/.test(phone)) {
             resultBox.className = 'alert alert-warning mt-3';
-            resultBox.textContent = 'Phone number must contain exactly 4 digits.';
+            resultBox.textContent =
+                'Phone number must contain exactly 4 digits.';
             return;
         }
 
@@ -430,25 +417,23 @@ if (verifyButton) {
             verifyButton.textContent = 'Verifying...';
 
             const response = await fetch('/api/orders/details', {
-
                 method: 'POST',
-
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json'
                 },
-
                 body: JSON.stringify({
                     order_id: orderId,
                     phone_last4: phone
                 })
-
             });
 
             const data = await response.json();
 
             if (!response.ok || !data.success) {
-                throw new Error(data.message || 'Order verification failed.');
+                throw new Error(
+                    data.message || 'Order verification failed.'
+                );
             }
 
             const order = data.order;
@@ -479,10 +464,11 @@ if (verifyButton) {
                 strong.textContent = label + ': ';
 
                 p.appendChild(strong);
-                p.appendChild(document.createTextNode(String(value)));
+                p.appendChild(
+                    document.createTextNode(String(value ?? ''))
+                );
 
                 resultBox.appendChild(p);
-
             });
 
         } catch (error) {
@@ -496,44 +482,242 @@ if (verifyButton) {
 
             verifyButton.disabled = false;
             verifyButton.textContent = 'Verify Order';
-
         }
-
     });
-
 }
 
+// ======================================
+// 14. HUMAN HANDOFF HISTORY
+// ======================================
+
 async function loadHandoffHistory() {
+
     const container = document.getElementById('handoffHistory');
 
     if (!container) return;
 
     try {
-        const response = await fetch('/api/handoffs');
+
+        const response = await fetch('/api/handoffs', {
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error('Unable to load handoff history.');
+        }
+
         const handoffs = await response.json();
 
-        if (!handoffs.length) {
+        if (!Array.isArray(handoffs) || handoffs.length === 0) {
             container.innerHTML =
-                '';
+                '<p class="text-muted">No human handoff requested during this call.</p>';
             return;
         }
 
-        container.innerHTML = handoffs.map(item => `
-            <div class="card p-3 mb-3">
-                <strong>${item.customer_name || 'Unknown Customer'}</strong>
-                <p>Order ID: ${item.order_id || 'N/A'}</p>
-                <p>Reason: ${item.reason}</p>
-                <p>Summary: ${item.summary}</p>
-                <p>Status: ${item.status}</p>
-                <small>${item.created_at}</small>
-            </div>
-        `).join('');
+        container.innerHTML = '';
+
+        handoffs.forEach(item => {
+
+            const card = document.createElement('div');
+            card.className = 'card p-3 mb-3';
+
+            const customer = document.createElement('strong');
+            customer.textContent = item.customer || 'Unknown Customer';
+
+            const details = [
+                `Order ID: ${item.order_id || 'N/A'}`,
+                `Reason: ${item.reason || 'N/A'}`,
+                `Summary: ${item.summary || 'N/A'}`,
+                `Status: ${item.status || 'N/A'}`,
+                `Created: ${item.created_at || 'N/A'}`
+            ];
+
+            card.appendChild(customer);
+
+            details.forEach(value => {
+                const p = document.createElement('p');
+                p.textContent = value;
+                card.appendChild(p);
+            });
+
+            container.appendChild(card);
+        });
 
     } catch (error) {
         console.error('Handoff history error:', error);
     }
 }
 
-loadHandoffHistory();
+// ======================================
+// 15. CALL HISTORY FROM VAPI
+// ======================================
 
+async function loadCallHistory() {
+
+    const historyBody = document.getElementById('callHistory');
+
+    if (!historyBody) return;
+
+    try {
+
+        const response = await fetch('/api/calls', {
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || 'Failed to load call history'
+            );
+        }
+
+        // Vapi call API may return an array directly.
+        const calls = Array.isArray(result.calls)
+            ? result.calls
+            : [];
+
+        if (calls.length === 0) {
+
+            historyBody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center text-muted">
+                        No call history available.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        historyBody.innerHTML = '';
+
+        calls.forEach(call => {
+
+            const callId = call.id || call.callId || '';
+
+            const row = document.createElement('tr');
+
+            const values = [
+                callId || '-',
+                call.analysis?.summary || '-',
+                call.metadata?.order_id || '-',
+                call.endedReason || '-',
+                call.assistant?.transcriber?.language || '-',
+                call.createdAt
+                    ? new Date(call.createdAt).toLocaleString()
+                    : '-'
+            ];
+
+            values.forEach(value => {
+
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+
+            const actionCell = document.createElement('td');
+
+            if (callId) {
+
+                const viewButton = document.createElement('button');
+
+                viewButton.type = 'button';
+                viewButton.className = 'btn btn-sm btn-primary';
+                viewButton.textContent = 'View';
+
+                viewButton.addEventListener('click', () => {
+                    viewCallDetails(callId);
+                });
+
+                actionCell.appendChild(viewButton);
+
+            } else {
+                actionCell.textContent = '-';
+            }
+
+            row.appendChild(actionCell);
+            historyBody.appendChild(row);
+        });
+
+    } catch (error) {
+
+        console.error('Call history error:', error);
+
+        historyBody.innerHTML = `
+            <tr>
+                <td colspan="7" class="text-center text-danger">
+                    Unable to load call history.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+// ======================================
+// 16. VIEW INDIVIDUAL CALL DETAILS
+// ======================================
+
+async function viewCallDetails(callId) {
+
+    const detailsBox = document.getElementById('callRecordDetails');
+
+    if (!detailsBox) {
+        console.error('callRecordDetails element not found.');
+        return;
+    }
+
+    try {
+
+        detailsBox.textContent = 'Loading call details...';
+
+        const response = await fetch(
+            `/api/calls/${encodeURIComponent(callId)}`,
+            {
+                headers: {
+                    'Accept': 'application/json'
+                }
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || 'Unable to load call details.'
+            );
+        }
+
+        detailsBox.textContent = JSON.stringify(
+            result.call,
+            null,
+            2
+        );
+
+    } catch (error) {
+
+        console.error('Call details error:', error);
+
+        detailsBox.textContent = error.message;
+    }
+}
+
+// ======================================
+// 17. INITIALIZE DASHBOARD
+// ======================================
+
+document.addEventListener('DOMContentLoaded', () => {
+
+    loadCallHistory();
+    loadHandoffHistory();
+
+    // Refresh call history periodically.
+    setInterval(loadCallHistory, 30000);
+});
+
+console.log('ARIA VAPI INITIALIZED SUCCESSFULLY');
 console.log('JSON ORDER VERIFICATION READY');
