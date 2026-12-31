@@ -1,10 +1,11 @@
 
 import './bootstrap';
 import Vapi from '@vapi-ai/web';
+import * as bootstrap from 'bootstrap';
 
 // ======================================
 // 1. VAPI CONFIGURATION
-// ======================================
+// ======================================s
 
 const publicKey = import.meta.env.VITE_VAPI_PUBLIC_KEY;
 const assistantId = import.meta.env.VITE_VAPI_ASSISTANT_ID;
